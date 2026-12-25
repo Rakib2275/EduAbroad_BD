@@ -1,0 +1,33 @@
+model AgencyReview {
+  id               String       @id @default(uuid())
+  agencyId         String
+  studentId        String
+  applicationId    String?      @unique
+  rating           Int
+  title            String?
+  comment          String
+  isVerifiedClient Boolean      @default(false)
+  status           ReviewStatus @default(APPROVED)
+  moderationReason String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  agency      Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  student     StudentProfile  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  application Application?    @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  response    AgencyResponse?
+
+  @@index([agencyId, status])
+  @@index([studentId])
+}
+
+model AgencyResponse {
+  id        String   @id @default(uuid())
+  reviewId  String   @unique
+  agencyId  String
+  message   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  review AgencyReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+}

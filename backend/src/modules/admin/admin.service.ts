@@ -1,0 +1,466 @@
+import {
+  AgencyStatus,
+  ApplicationStatus,
+  NotificationType,
+  Prisma,
+  ReviewStatus,
+  Role,
+  UserStatus,
+} from '@prisma/client';
+import { prisma } from '../../config/db';
+import { ApiError } from '../../utils/apiError';
+import { createAuditLog } from '../../utils/auditLog';
+import { reviewService } from '../review/review.service';
+import {
+  AdminUserFilter,
+  AdminAgencyFilter,
+  AdminApplicationFilter,
+  AdminReviewFilter,
+} from './admin.interface';
+
+export class AdminService {
+  async getDashboardKpis() {
+    const [
+      totalUsers,
+      totalStudents,
+      totalAgencies,
+      pendingAgencies,
+      approvedAgencies,
+      totalCountries,
+      totalUniversities,
+      totalPrograms,
+      totalApplications,
+      acceptedApplications,
+      totalAiRuns,
+    ] = await Promise.all([
+      prisma.user.count(),
+      prisma.user.count({ where: { role: Role.STUDENT } }),
+      prisma.agency.count(),
+      prisma.agency.count({ where: { status: AgencyStatus.PENDING } }),
+      prisma.agency.count({ where: { status: AgencyStatus.APPROVED } }),
+      prisma.country.count({ where: { isActive: true } }),
+      prisma.university.count({ where: { isActive: true } }),
+      prisma.universityProgram.count({ where: { isActive: true } }),
+      prisma.application.count(),
+      prisma.application.count({ where: { status: ApplicationStatus.ACCEPTED } }),
+      prisma.aIRecommendation.count(),
+    ]);
+
+    return {
+      users: { total: totalUsers, students: totalStudents },
+      agencies: {
+        total: totalAgencies,
+        pending: pendingAgencies,
+        approved: approvedAgencies,
+      },
+      catalog: {
+        countries: totalCountries,
+        universities: totalUniversities,
+        programs: totalPrograms,
+      },
+      applications: {
+        total: totalApplications,
+        accepted: acceptedApplications,
+      },
+      aiRecommendationsCount: totalAiRuns,
+    };
+  }
+
+  async listUsers(filters: AdminUserFilter) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.UserWhereInput = {
+      ...(filters.role && { role: filters.role }),
+      ...(filters.status && { status: filters.status }),
+      ...(filters.search && {
+        OR: [
+          { fullName: { contains: filters.search, mode: 'insensitive' } },
+          { email: { contains: filters.search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          phone: true,
+          role: true,
+          status: true,
+          isEmailVerified: true,
+          lastLoginAt: true,
+          createdAt: true,
+        },
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    return {
+      users,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async toggleSuspendUser(
+    adminId: string,
+    targetUserId: string,
+    suspend: boolean,
+    reason?: string,
+    ipAddress?: string
+  ) {
+    if (adminId === targetUserId) {
+      throw ApiError.badRequest('You cannot suspend your own admin account');
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!user) {
+      throw ApiError.notFound('User not found');
+    }
+
+    const newStatus = suspend ? UserStatus.SUSPENDED : UserStatus.ACTIVE;
+
+    const updated = await prisma.user.update({
+      where: { id: targetUserId },
+      data: { status: newStatus },
+      select: { id: true, email: true, fullName: true, role: true, status: true },
+    });
+
+    await createAuditLog({
+      adminId,
+      action: suspend ? 'SUSPEND_USER' : 'UNSUSPEND_USER',
+      targetType: 'User',
+      targetId: targetUserId,
+      details: { reason, newStatus },
+      ipAddress,
+    });
+
+    return updated;
+  }
+
+  async listAgencies(filters: AdminAgencyFilter) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.AgencyWhereInput = {
+      ...(filters.status && { status: filters.status }),
+      ...(filters.search && {
+        OR: [
+          { name: { contains: filters.search, mode: 'insensitive' } },
+          { city: { contains: filters.search, mode: 'insensitive' } },
+          { email: { contains: filters.search, mode: 'insensitive' } },
+        ],
+      }),
+    };
+
+    const [agencies, total] = await Promise.all([
+      prisma.agency.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          user: { select: { id: true, fullName: true, email: true, status: true } },
+          _count: { select: { applications: true, documents: true } },
+        },
+      }),
+      prisma.agency.count({ where }),
+    ]);
+
+    return {
+      agencies,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async approveAgency(adminId: string, agencyId: string, ipAddress?: string) {
+    const agency = await prisma.agency.findUnique({ where: { id: agencyId } });
+    if (!agency) {
+      throw ApiError.notFound('Agency not found');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const res = await tx.agency.update({
+        where: { id: agencyId },
+        data: {
+          status: AgencyStatus.APPROVED,
+          approvedAt: new Date(),
+          rejectionReason: null,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: agency.userId,
+          type: NotificationType.AGENCY_STATUS,
+          title: 'Agency Approved!',
+          message: `${agency.name} has been approved and is now live on EduAbroad BD.`,
+          metadata: { agencyId },
+        },
+      });
+
+      return res;
+    });
+
+    await createAuditLog({
+      adminId,
+      action: 'APPROVE_AGENCY',
+      targetType: 'Agency',
+      targetId: agencyId,
+      details: { name: agency.name },
+      ipAddress,
+    });
+
+    return updated;
+  }
+
+  async rejectAgency(
+    adminId: string,
+    agencyId: string,
+    reason: string,
+    ipAddress?: string
+  ) {
+    const agency = await prisma.agency.findUnique({ where: { id: agencyId } });
+    if (!agency) {
+      throw ApiError.notFound('Agency not found');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const res = await tx.agency.update({
+        where: { id: agencyId },
+        data: {
+          status: AgencyStatus.REJECTED,
+          rejectionReason: reason,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: agency.userId,
+          type: NotificationType.AGENCY_STATUS,
+          title: 'Agency Registration Rejected',
+          message: `Your agency registration was rejected. Reason: ${reason}`,
+          metadata: { agencyId, reason },
+        },
+      });
+
+      return res;
+    });
+
+    await createAuditLog({
+      adminId,
+      action: 'REJECT_AGENCY',
+      targetType: 'Agency',
+      targetId: agencyId,
+      details: { name: agency.name, reason },
+      ipAddress,
+    });
+
+    return updated;
+  }
+
+  async suspendAgency(
+    adminId: string,
+    agencyId: string,
+    reason?: string,
+    ipAddress?: string
+  ) {
+    const agency = await prisma.agency.findUnique({ where: { id: agencyId } });
+    if (!agency) {
+      throw ApiError.notFound('Agency not found');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const res = await tx.agency.update({
+        where: { id: agencyId },
+        data: {
+          status: AgencyStatus.SUSPENDED,
+          rejectionReason: reason,
+        },
+      });
+
+      await tx.notification.create({
+        data: {
+          userId: agency.userId,
+          type: NotificationType.AGENCY_STATUS,
+          title: 'Agency Account Suspended',
+          message: reason
+            ? `Your agency has been suspended. Reason: ${reason}`
+            : 'Your agency has been suspended by an administrator.',
+          metadata: { agencyId, reason },
+        },
+      });
+
+      return res;
+    });
+
+    await createAuditLog({
+      adminId,
+      action: 'SUSPEND_AGENCY',
+      targetType: 'Agency',
+      targetId: agencyId,
+      details: { name: agency.name, reason },
+      ipAddress,
+    });
+
+    return updated;
+  }
+
+  async listAllApplications(filters: AdminApplicationFilter) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where = filters.status ? { status: filters.status } : {};
+
+    const [applications, total] = await Promise.all([
+      prisma.application.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { submittedAt: 'desc' },
+        include: {
+          student: {
+            select: { user: { select: { fullName: true, email: true } } },
+          },
+          agency: { select: { id: true, name: true } },
+          country: { select: { id: true, name: true, code: true } },
+        },
+      }),
+      prisma.application.count({ where }),
+    ]);
+
+    return {
+      applications,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async listAllReviews(filters: AdminReviewFilter) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where = filters.status ? { status: filters.status } : {};
+
+    const [reviews, total] = await Promise.all([
+      prisma.agencyReview.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          agency: { select: { id: true, name: true } },
+          student: { select: { user: { select: { fullName: true, email: true } } } },
+        },
+      }),
+      prisma.agencyReview.count({ where }),
+    ]);
+
+    return {
+      reviews,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async moderateReview(
+    adminId: string,
+    reviewId: string,
+    status: ReviewStatus,
+    reason?: string,
+    ipAddress?: string
+  ) {
+    const review = await prisma.agencyReview.findUnique({
+      where: { id: reviewId },
+    });
+    if (!review) {
+      throw ApiError.notFound('Review not found');
+    }
+
+    const updated = await prisma.agencyReview.update({
+      where: { id: reviewId },
+      data: {
+        status,
+        moderationReason: reason,
+      },
+    });
+
+    await reviewService.recalculateAgencyRating(review.agencyId);
+
+    await createAuditLog({
+      adminId,
+      action: 'MODERATE_REVIEW',
+      targetType: 'AgencyReview',
+      targetId: reviewId,
+      details: { status, reason },
+      ipAddress,
+    });
+
+    return updated;
+  }
+
+  async getAuditLogs(page = 1, limit = 30) {
+    const skip = (page - 1) * limit;
+    const [logs, total] = await Promise.all([
+      prisma.auditLog.findMany({
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          admin: { select: { id: true, fullName: true, email: true } },
+        },
+      }),
+      prisma.auditLog.count(),
+    ]);
+
+    return {
+      logs,
+      meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  async getPlatformReports() {
+    const [appsByStatus, appsByCountry, topAgencies] = await Promise.all([
+      prisma.application.groupBy({
+        by: ['status'],
+        _count: { id: true },
+      }),
+      prisma.application.groupBy({
+        by: ['countryId'],
+        _count: { id: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 10,
+      }),
+      prisma.agency.findMany({
+        where: { status: AgencyStatus.APPROVED },
+        orderBy: [{ averageRating: 'desc' }, { totalReviews: 'desc' }],
+        take: 10,
+        select: {
+          id: true,
+          name: true,
+          city: true,
+          averageRating: true,
+          totalReviews: true,
+          _count: { select: { applications: true } },
+        },
+      }),
+    ]);
+
+    return {
+      generatedAt: new Date().toISOString(),
+      applicationsByStatus: appsByStatus,
+      applicationsByCountry: appsByCountry,
+      topAgencies,
+    };
+  }
+}
+
+export const adminService = new AdminService();

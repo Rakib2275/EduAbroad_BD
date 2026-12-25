@@ -1,0 +1,37 @@
+model AIRecommendation {
+  id            String        @id @default(uuid())
+  studentId     String
+  requestType   AIRequestType
+  inputSnapshot Json
+  summary       String?
+  rawResponse   Json?
+  modelVersion  String?
+  createdAt     DateTime      @default(now())
+
+  student StudentProfile         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  items   AIRecommendationItem[]
+
+  @@index([studentId, createdAt])
+}
+
+model AIRecommendationItem {
+  id               String  @id @default(uuid())
+  recommendationId String
+  universityId     String?
+  programId        String?
+  countryName      String
+  universityName   String?
+  programName      String?
+  eligibilityScore Float
+  matchCategory    String
+  shapExplanations Json?
+  llmReasoning     String?
+  estimatedTuition Int?
+  rankOrder        Int     @default(1)
+
+  recommendation AIRecommendation   @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  university     University?        @relation(fields: [universityId], references: [id], onDelete: SetNull)
+  program        UniversityProgram? @relation(fields: [programId], references: [id], onDelete: SetNull)
+
+  @@index([recommendationId])
+}

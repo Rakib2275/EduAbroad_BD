@@ -1,0 +1,30 @@
+model VisaStatistics {
+  id                 String             @id @default(uuid())
+  scope              VisaStatScope
+  countryId          String
+  agencyId           String?
+  reportingPeriod    String
+  year               Int
+  totalApplications  Int
+  approvedCount      Int
+  refusedCount       Int
+  pendingCount       Int                @default(0)
+  approvalRate       Float
+  refusalRate        Float              @default(0)
+  sourceName         String
+  sourceUrl          String?
+  evidenceFileUrl    String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  verifiedByAdminId  String?
+  verifiedAt         DateTime?
+  notes              String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  country Country @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  agency  Agency? @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  @@index([scope, countryId, year])
+  @@index([scope, agencyId, year])
+  @@index([verificationStatus])
+}

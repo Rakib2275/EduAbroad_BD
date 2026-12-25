@@ -1,0 +1,56 @@
+model Application {
+  id                   String            @id @default(uuid())
+  referenceCode        String            @unique
+  studentId            String
+  agencyId             String
+  countryId            String
+  universityId         String?
+  programId            String?
+  intake               String
+  status               ApplicationStatus @default(PENDING)
+  documentShareConsent Boolean           @default(false)
+  studentNotes         String?
+  agencyNotes          String?
+  submittedAt          DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  student       StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  agency        Agency                     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  country       Country                    @relation(fields: [countryId], references: [id])
+  university    University?                @relation(fields: [universityId], references: [id])
+  program       UniversityProgram?         @relation(fields: [programId], references: [id])
+  documents     ApplicationDocument[]
+  statusHistory ApplicationStatusHistory[]
+  review        AgencyReview?
+
+  @@index([studentId, status])
+  @@index([agencyId, status])
+  @@index([referenceCode])
+}
+
+model ApplicationDocument {
+  id            String   @id @default(uuid())
+  applicationId String
+  documentId    String
+  sharedAt      DateTime @default(now())
+
+  application Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  document    StudentDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, documentId])
+}
+
+model ApplicationStatusHistory {
+  id            String             @id @default(uuid())
+  applicationId String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedById   String
+  changedByRole Role
+  remarks       String?
+  createdAt     DateTime           @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+}

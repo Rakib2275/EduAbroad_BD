@@ -1,0 +1,97 @@
+enum Role {
+  ADMIN
+  AGENCY
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum AgencyStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum AcademicLevel {
+  SSC
+  HSC
+  O_LEVEL
+  A_LEVEL
+  DIPLOMA
+  BSC
+  MSC
+}
+
+enum DegreeLevel {
+  FOUNDATION
+  DIPLOMA
+  BACHELOR
+  MASTER
+  PHD
+}
+
+enum DocumentType {
+  TRANSCRIPT
+  CERTIFICATE
+  PASSPORT
+  IELTS_TRF
+  CV
+  SOP
+  RECOMMENDATION_LETTER
+  TRADE_LICENSE
+  TIN_CERTIFICATE
+  AUTHORIZATION_LETTER
+  OTHER
+}
+
+enum ApplicationStatus {
+  PENDING
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  IN_PROGRESS
+  COMPLETED
+  WITHDRAWN
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  HIDDEN
+  FLAGGED
+}
+
+enum VisaStatScope {
+  COUNTRY
+  AGENCY
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  VERIFIED
+  DISPUTED
+}
+
+enum AIRequestType {
+  ELIGIBILITY_CHECK
+  COUNTRY_RECOMMENDATION
+  UNIVERSITY_COMPARISON
+}
+
+enum NotificationType {
+  APPLICATION_UPDATE
+  AGENCY_STATUS
+  REVIEW_RESPONSE
+  SYSTEM
+  AI_RECOMMENDATION
+}
+
+enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}

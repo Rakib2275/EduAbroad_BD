@@ -1,0 +1,111 @@
+model Country {
+  id                    String   @id @default(uuid())
+  name                  String   @unique
+  code                  String   @unique
+  region                String?
+  currency              String
+  avgTuitionMinUsd      Int?
+  avgTuitionMaxUsd      Int?
+  avgLivingCostMonthUsd Int?
+  postStudyWorkYears    Float?
+  partTimeWorkHoursWeek Int?
+  prPathwayAvailable    Boolean  @default(false)
+  description           String?
+  flagUrl               String?
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  universities       University[]
+  studentPreferences StudentPreference[]
+  visaStatistics     VisaStatistics[]
+  applications       Application[]
+  agencyServices     AgencyService[]
+
+  @@index([code])
+  @@index([isActive])
+}
+
+model University {
+  id                   String   @id @default(uuid())
+  countryId            String
+  name                 String
+  slug                 String   @unique
+  city                 String
+  qsRanking            Int?
+  timesRanking         Int?
+  tuitionMinUsd        Int?
+  tuitionMaxUsd        Int?
+  acceptanceRate       Float?
+  isPublic             Boolean  @default(true)
+  website              String?
+  logoUrl              String?
+  description          String?
+  scholarshipAvailable Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  country         Country                @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  programs        UniversityProgram[]
+  savedByStudents SavedUniversity[]
+  applications    Application[]
+  aiItems         AIRecommendationItem[]
+
+  @@index([countryId])
+  @@index([qsRanking])
+  @@index([isActive])
+}
+
+model UniversityProgram {
+  id                String      @id @default(uuid())
+  universityId      String
+  name              String
+  degreeLevel       DegreeLevel
+  subjectArea       String
+  durationMonths    Int
+  tuitionFeeUsd     Int
+  applicationFeeUsd Int?        @default(0)
+  intakes           String[]
+  deliveryMode      String      @default("ON_CAMPUS")
+  scholarshipInfo   String?
+  isActive          Boolean     @default(true)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  university           University             @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  admissionRequirement AdmissionRequirement?
+  applications         Application[]
+  aiItems              AIRecommendationItem[]
+
+  @@index([universityId, degreeLevel])
+  @@index([subjectArea])
+  @@index([tuitionFeeUsd])
+}
+
+model AdmissionRequirement {
+  id                String   @id @default(uuid())
+  programId         String   @unique
+  minCgpa           Float?
+  cgpaScale         Float    @default(4.0)
+  minSscGpa         Float?
+  minHscGpa         Float?
+  minIeltsOverall   Float?
+  minIeltsBand      Float?
+  minToefl          Int?
+  minPte            Int?
+  minDuolingo       Int?
+  moiAccepted       Boolean  @default(false)
+  maxStudyGapYears  Float?
+  minWorkExpYears   Float    @default(0)
+  greRequired       Boolean  @default(false)
+  minGre            Int?
+  gmatRequired      Boolean  @default(false)
+  minGmat           Int?
+  requiredDocuments String[]
+  additionalNotes   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  program UniversityProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+}

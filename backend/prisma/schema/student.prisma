@@ -1,0 +1,107 @@
+model StudentProfile {
+  id                  String       @id @default(uuid())
+  userId              String       @unique
+  dateOfBirth         DateTime?
+  gender              String?
+  nationality         String       @default("Bangladeshi")
+  currentCity         String?
+  address             String?
+  profilePictureUrl   String?
+  profilePictureId    String?
+  ieltsOverall        Float?
+  ieltsListening      Float?
+  ieltsReading        Float?
+  ieltsWriting        Float?
+  ieltsSpeaking       Float?
+  toeflScore          Int?
+  pteScore            Int?
+  duolingoScore       Int?
+  greScore            Int?
+  gmatScore           Int?
+  satScore            Int?
+  moiAvailable        Boolean      @default(false)
+  workExperienceYears Float        @default(0)
+  studyGapYears       Float        @default(0)
+  maxAnnualBudgetUsd  Int?
+  preferredDegree     DegreeLevel?
+  preferredIntake     String?
+  bio                 String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  academicRecords   AcademicRecord[]
+  preferences       StudentPreference[]
+  documents         StudentDocument[]
+  savedUniversities SavedUniversity[]
+  applications      Application[]
+  reviews           AgencyReview[]
+  aiRecommendations AIRecommendation[]
+
+  @@index([userId])
+}
+
+model AcademicRecord {
+  id              String        @id @default(uuid())
+  studentId       String
+  level           AcademicLevel
+  institutionName String
+  boardOrUni      String?
+  majorOrGroup    String?
+  gpaOrCgpa       Float
+  scale           Float         @default(5.0)
+  passingYear     Int
+  isCompleted     Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, level])
+}
+
+model StudentPreference {
+  id                String   @id @default(uuid())
+  studentId         String
+  countryId         String
+  preferredSubjects String[]
+  priority          Int      @default(1)
+  createdAt         DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  country Country        @relation(fields: [countryId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, countryId])
+  @@index([studentId])
+}
+
+model StudentDocument {
+  id           String       @id @default(uuid())
+  studentId    String
+  title        String
+  documentType DocumentType
+  fileUrl      String
+  filePublicId String
+  mimeType     String
+  fileSize     Int
+  createdAt    DateTime     @default(now())
+
+  student              StudentProfile        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  applicationDocuments ApplicationDocument[]
+
+  @@index([studentId, documentType])
+}
+
+model SavedUniversity {
+  id           String   @id @default(uuid())
+  studentId    String
+  universityId String
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  university University     @relation(fields: [universityId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, universityId])
+  @@index([studentId])
+}
