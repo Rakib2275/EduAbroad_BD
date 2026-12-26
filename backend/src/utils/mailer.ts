@@ -52,13 +52,26 @@ export const sendEmail = async (options: SendEmailOptions): Promise<void> => {
     return;
   }
 
-  await transporter.sendMail({
-    from: env.EMAIL_SENDER || env.SMTP_USER,
-    to: options.to,
-    subject: options.subject,
-    html: options.html,
-    text: options.text,
-  });
+  try {
+    await transporter.sendMail({
+      from: env.EMAIL_SENDER || env.SMTP_USER,
+      to: options.to,
+      subject: options.subject,
+      html: options.html,
+      text: options.text,
+    });
+  } catch (err) {
+    if (env.NODE_ENV !== 'production') {
+      console.warn(
+        `⚠️ [DEV MAILER] SMTP failed (${err instanceof Error ? err.message : err}). Falling back to console output.`
+      );
+      console.log(
+        `\n📧 [DEV MAILER]\nTo: ${options.to}\nSubject: ${options.subject}\n${options.text ?? options.html}\n`
+      );
+      return;
+    }
+    throw err;
+  }
 };
 
 export const sendRegistrationOtpEmail = async (

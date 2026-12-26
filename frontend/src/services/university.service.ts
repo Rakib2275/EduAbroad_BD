@@ -38,4 +38,20 @@ export const universityService = {
     );
     return res.data.data!;
   },
+
+  async syncPrograms(universityId: string, force = false) {
+    const res = await api.post<
+      ApiResponse<{
+        synced: boolean;
+        cached: boolean;
+        count: number;
+        descriptionUpdated?: boolean;
+        programs: UniversityProgram[];
+        message?: string;
+      }>
+    >(`/universities/${universityId}/sync-programs`, undefined, {
+      params: force ? { force: 'true' } : undefined,
+    });
+    return res.data.data!;
+  },
 };

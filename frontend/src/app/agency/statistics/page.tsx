@@ -1,10 +1,21 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import { VisaStatsComparisonCard } from '@/components/agencies/VisaStatsComparisonCard';
-import { MOCK_AGENCIES, MOCK_COUNTRY_VISA_STATS } from '@/data/mockData';
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
+import { agencyService } from '@/services/agency.service';
+import { visaService } from '@/services/visa.service';
 
 export default function AgencyStatisticsPage() {
-  const agency = MOCK_AGENCIES[0];
+  const { data: countryStats, isLoading: loadingCountry } = useQuery({
+    queryKey: ['public-country-visa-stats'],
+    queryFn: visaService.listCountryStats,
+  });
+
+  const { data: agencyStats, isLoading: loadingAgency } = useQuery({
+    queryKey: ['agency-own-statistics'],
+    queryFn: agencyService.getOwnStatistics,
+  });
 
   return (
     <div className="space-y-6">
@@ -18,10 +29,14 @@ export default function AgencyStatisticsPage() {
         </p>
       </div>
 
-      <VisaStatsComparisonCard
-        countryStats={MOCK_COUNTRY_VISA_STATS}
-        agencyStats={agency.visaStatistics ?? []}
-      />
+      {loadingCountry || loadingAgency ? (
+        <LoadingSpinner label="Loading visa statistics..." />
+      ) : (
+        <VisaStatsComparisonCard
+          countryStats={countryStats ?? []}
+          agencyStats={agencyStats ?? []}
+        />
+      )}
     </div>
   );
 }

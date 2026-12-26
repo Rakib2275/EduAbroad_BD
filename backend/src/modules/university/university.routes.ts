@@ -25,6 +25,11 @@ router.get(
   validate(universityIdParamSchema),
   universityController.getUniversityById
 );
+router.post(
+  '/:id/sync-programs',
+  validate(universityIdParamSchema),
+  universityController.syncPrograms
+);
 
 router.post(
   '/',

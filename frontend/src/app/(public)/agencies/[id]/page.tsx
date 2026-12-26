@@ -2,6 +2,8 @@
 
 import { use, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -17,12 +19,13 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { VisaStatsComparisonCard } from '@/components/agencies/VisaStatsComparisonCard';
-import {
-  MOCK_AGENCIES,
-  MOCK_COUNTRIES,
-  MOCK_COUNTRY_VISA_STATS,
-  MOCK_REVIEWS,
-} from '@/data/mockData';
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
+import { agencyService } from '@/services/agency.service';
+import { countryService } from '@/services/country.service';
+import { visaService } from '@/services/visa.service';
+import { reviewService } from '@/services/review.service';
+import { applicationService } from '@/services/application.service';
+import { useAuthStore } from '@/store/auth.store';
 import { formatCurrencyBdt, formatDate } from '@/lib/utils';
 
 export default function AgencyDetailPage({
@@ -31,24 +34,104 @@ export default function AgencyDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const agency = MOCK_AGENCIES.find((a) => a.id === id) ?? MOCK_AGENCIES[0];
-  const reviews = MOCK_REVIEWS.filter((r) => r.agencyId === agency.id);
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+
+  const { data: agency, isLoading } = useQuery({
+    queryKey: ['public-agency', id],
+    queryFn: () => agencyService.getById(id),
+  });
+
+  const { data: countries } = useQuery({
+    queryKey: ['public-countries'],
+    queryFn: countryService.list,
+  });
+
+  const { data: countryStats } = useQuery({
+    queryKey: ['public-country-visa-stats'],
+    queryFn: visaService.listCountryStats,
+  });
+
+  const { data: reviewRes } = useQuery({
+    queryKey: ['agency-reviews', id],
+    queryFn: () => reviewService.listByAgency(id),
+  });
 
   const [showApply, setShowApply] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [countryId, setCountryId] = useState(MOCK_COUNTRIES[0].id);
+  const [countryId, setCountryId] = useState('');
   const [intake, setIntake] = useState('September 2026');
+  const [studentNotes, setStudentNotes] = useState('');
+
+  const selectedCountryId = countryId || countries?.[0]?.id || '';
+
+  const applyMutation = useMutation({
+    mutationFn: () =>
+      applicationService.create({
+        agencyId: id,
+        countryId: selectedCountryId,
+        intake,
+        documentShareConsent: consent,
+        studentNotes: studentNotes || undefined,
+      }),
+    onSuccess: () => {
+      toast.success(`Application submitted to ${agency?.name ?? 'agency'}!`);
+      queryClient.invalidateQueries({ queryKey: ['student-applications'] });
+      setShowApply(false);
+      setConsent(false);
+      setStudentNotes('');
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to submit application';
+      toast.error(msg);
+    },
+  });
 
   const handleApplySubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) {
+      toast.error('Please login as a student to apply.');
+      router.push('/login');
+      return;
+    }
+    if (user.role !== 'STUDENT') {
+      toast.error('Only student accounts can submit applications.');
+      return;
+    }
+    if (!selectedCountryId) {
+      toast.error('Please select a destination country.');
+      return;
+    }
     if (!consent) {
       toast.error('Please agree to share your academic documents with this agency.');
       return;
     }
-    toast.success(`Application submitted to ${agency.name}!`);
-    setShowApply(false);
-    setConsent(false);
+    applyMutation.mutate();
   };
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <LoadingSpinner label="Loading agency details..." />
+      </div>
+    );
+  }
+
+  if (!agency) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12 text-center">
+        <p className="text-sm text-slate-500">Agency not found.</p>
+        <Link href="/agencies" className="mt-3 inline-block text-sm font-semibold text-[#2E75B6]">
+          Back to Agencies
+        </Link>
+      </div>
+    );
+  }
+
+  const reviews = reviewRes?.data?.reviews ?? [];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
@@ -112,10 +195,10 @@ export default function AgencyDetailPage({
               <div>
                 <Label>Destination Country</Label>
                 <Select
-                  value={countryId}
+                  value={selectedCountryId}
                   onChange={(e) => setCountryId(e.target.value)}
                 >
-                  {MOCK_COUNTRIES.map((c) => (
+                  {(countries ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -133,7 +216,11 @@ export default function AgencyDetailPage({
             </div>
             <div>
               <Label>Notes for Counselor (Optional)</Label>
-              <Textarea placeholder="Mention preferred universities or scholarship goals..." />
+              <Textarea
+                value={studentNotes}
+                onChange={(e) => setStudentNotes(e.target.value)}
+                placeholder="Mention preferred universities or scholarship goals..."
+              />
             </div>
             <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700 cursor-pointer">
               <input
@@ -148,7 +235,9 @@ export default function AgencyDetailPage({
                 processing.
               </span>
             </label>
-            <Button type="submit">Submit Application</Button>
+            <Button type="submit" disabled={applyMutation.isPending}>
+              {applyMutation.isPending ? 'Submitting...' : 'Submit Application'}
+            </Button>
           </form>
         )}
       </div>
@@ -159,7 +248,7 @@ export default function AgencyDetailPage({
           Visa Statistics Comparison
         </h2>
         <VisaStatsComparisonCard
-          countryStats={MOCK_COUNTRY_VISA_STATS.slice(0, 2)}
+          countryStats={(countryStats ?? []).slice(0, 2)}
           agencyStats={agency.visaStatistics ?? []}
         />
       </div>

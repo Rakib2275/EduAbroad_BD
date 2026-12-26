@@ -35,3 +35,22 @@ export const uploadDocument = multer({
     cb(null, true);
   },
 });
+
+const ALLOWED_CSV_TYPES = [
+  'text/csv',
+  'application/csv',
+  'application/vnd.ms-excel',
+  'text/plain',
+];
+
+export const uploadCsv = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+  fileFilter: (_req, file, cb) => {
+    const isCsvExt = file.originalname.toLowerCase().endsWith('.csv');
+    if (!isCsvExt && !ALLOWED_CSV_TYPES.includes(file.mimetype)) {
+      return cb(ApiError.badRequest('Only CSV (.csv) files are allowed'));
+    }
+    cb(null, true);
+  },
+});

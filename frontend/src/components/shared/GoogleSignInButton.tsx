@@ -67,25 +67,35 @@ export function GoogleSignInButton({ label = 'Continue with Google' }: { label?:
         },
       });
       buttonRef.current.innerHTML = '';
+      const containerWidth = buttonRef.current.offsetWidth;
       window.google.accounts.id.renderButton(buttonRef.current, {
         theme: 'outline',
         size: 'large',
-        width: '100%',
+        width: containerWidth ? Math.min(400, containerWidth) : 360,
         text: 'continue_with',
       });
     };
 
-    if (window.google) {
+    if (window.google?.accounts?.id) {
       initGoogle();
       return;
+    }
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    );
+    if (existingScript) {
+      existingScript.addEventListener('load', initGoogle);
+      return () => existingScript.removeEventListener('load', initGoogle);
     }
 
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
     script.async = true;
     script.defer = true;
-    script.onload = initGoogle;
+    script.addEventListener('load', initGoogle);
     document.head.appendChild(script);
+    return () => script.removeEventListener('load', initGoogle);
   }, [clientId, router, setAuth]);
 
   if (!clientId || clientId.startsWith('your_')) {

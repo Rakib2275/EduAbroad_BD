@@ -39,6 +39,8 @@ const envSchema = z.object({
 
   AI_SERVICE_URL: z.string().url().default('http://localhost:8000'),
   AI_SERVICE_TIMEOUT_MS: z.coerce.number().default(30000),
+  GEMINI_API_KEY: z.string().default(''),
+  OPENAI_API_KEY: z.string().default(''),
 
   SUPER_ADMIN_NAME: z.string().default('Super Admin 1'),
   SUPER_ADMIN_EMAIL: z.string().email().default('superadmin@gmail.com'),

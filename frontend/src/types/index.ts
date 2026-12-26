@@ -160,6 +160,9 @@ export interface AdmissionRequirement {
   minHscGpa?: number | null;
   minIeltsOverall?: number | null;
   minIeltsBand?: number | null;
+  minToefl?: number | null;
+  minPte?: number | null;
+  minDuolingo?: number | null;
   moiAccepted: boolean;
   maxStudyGapYears?: number | null;
   minWorkExpYears: number;

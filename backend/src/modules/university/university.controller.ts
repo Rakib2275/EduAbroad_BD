@@ -46,6 +46,22 @@ export class UniversityController {
     await universityService.deleteUniversity(req.user!.id, req.params.id as string);
     return sendResponse(res, 200, 'University deleted successfully');
   });
+
+  syncPrograms = asyncHandler(async (req: Request, res: Response) => {
+    const force = req.query.force === 'true';
+    const result = await universityService.syncUniversityPrograms(
+      req.params.id as string,
+      force
+    );
+    return sendResponse(
+      res,
+      200,
+      result.cached
+        ? 'Loaded cached university programs'
+        : 'Programs synced from official university website',
+      result
+    );
+  });
 }
 
 export const universityController = new UniversityController();

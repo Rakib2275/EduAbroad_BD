@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import { authenticate } from '../../middleware/auth.middleware';
 import { authorize } from '../../middleware/rbac.middleware';
 import { validate } from '../../middleware/validate.middleware';
+import { uploadCsv } from '../../middleware/upload.middleware';
 import { adminController } from './admin.controller';
 import {
   idParamSchema,
@@ -69,5 +70,20 @@ router.patch(
 
 router.get('/audit-logs', adminController.getAuditLogs);
 router.get('/reports', adminController.getReports);
+router.post(
+  '/universities/import-csv',
+  uploadCsv.single('file'),
+  adminController.importUniversitiesCsv
+);
+router.post(
+  '/programs/import-csv',
+  uploadCsv.single('file'),
+  adminController.importProgramsCsv
+);
+router.post(
+  '/countries/import-csv',
+  uploadCsv.single('file'),
+  adminController.importCountriesCsv
+);
 
 export default router;

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AgencyCard } from '@/components/agencies/AgencyCard';
 import { UniversityCard } from '@/components/universities/UniversityCard';
+import { CountryFlag } from '@/components/shared/CountryFlag';
 import { countryService } from '@/services/country.service';
 import { universityService } from '@/services/university.service';
 import { agencyService } from '@/services/agency.service';
@@ -55,6 +56,28 @@ export default function HomePage() {
     queryKey: ['public-agencies-featured'],
     queryFn: () => agencyService.listApproved({ limit: 3 }),
   });
+
+  const POPULAR_COUNTRY_MATCHERS = [
+    ['usa', 'us', 'united states', 'united states of america'],
+    ['canada', 'ca', 'can'],
+    ['australia', 'au', 'aus'],
+    ['japan', 'jp', 'jpn'],
+    ['finland', 'fi', 'fin'],
+  ];
+
+  const popularCountries = (() => {
+    const list = countries ?? [];
+    const picked = POPULAR_COUNTRY_MATCHERS.map((aliases) =>
+      list.find(
+        (c) =>
+          aliases.includes(c.name.trim().toLowerCase()) ||
+          aliases.includes(c.code.trim().toLowerCase())
+      )
+    ).filter((c): c is NonNullable<typeof c> => Boolean(c));
+    if (picked.length === 5) return picked;
+    const pickedIds = new Set(picked.map((c) => c.id));
+    return [...picked, ...list.filter((c) => !pickedIds.has(c.id))].slice(0, 5);
+  })();
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,14 +160,17 @@ export default function HomePage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {(countries ?? []).slice(0, 5).map((country) => (
+          {popularCountries.map((country) => (
             <Link key={country.id} href={`/destinations/${country.id}`}>
               <Card className="h-full transition-all hover:border-[#2E75B6]/50 hover:shadow-md">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EBF3FA] text-xs font-bold text-[#1E3A5F]">
-                      {country.code}
-                    </span>
+                    <CountryFlag
+                      name={country.name}
+                      code={country.code}
+                      flagUrl={country.flagUrl}
+                      size="sm"
+                    />
                     {country.postStudyWorkYears && (
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
                         {country.postStudyWorkYears}y PSW

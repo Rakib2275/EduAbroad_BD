@@ -89,4 +89,51 @@ export const adminService = {
     >('/admin/audit-logs', { params: { page } });
     return res.data;
   },
+
+  async importUniversitiesCsv(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post<
+      ApiResponse<{
+        totalRows: number;
+        createdCount: number;
+        updatedCount: number;
+        skippedCount: number;
+      }>
+    >('/admin/universities/import-csv', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data!;
+  },
+
+  async importProgramsCsv(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post<
+      ApiResponse<{
+        totalRows: number;
+        createdCount: number;
+        skippedCount: number;
+      }>
+    >('/admin/programs/import-csv', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data!;
+  },
+
+  async importCountriesCsv(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post<
+      ApiResponse<{
+        totalRows: number;
+        createdCount: number;
+        updatedCount: number;
+        skippedCount: number;
+      }>
+    >('/admin/countries/import-csv', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return res.data.data!;
+  },
 };

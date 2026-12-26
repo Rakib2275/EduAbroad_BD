@@ -179,9 +179,17 @@ export function RoleSidebar({
                 onClick={() => setMenuOpen((v) => !v)}
                 className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1.5 pr-2.5 transition-colors hover:border-slate-300 hover:bg-slate-100"
               >
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1E3A5F] text-[11px] font-bold text-white">
-                  {(user?.fullName || 'U').slice(0, 1).toUpperCase()}
-                </div>
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.fullName}
+                    className="h-6 w-6 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1E3A5F] text-[11px] font-bold text-white">
+                    {(user?.fullName || 'U').slice(0, 1).toUpperCase()}
+                  </div>
+                )}
                 <span className="hidden text-xs font-medium text-slate-700 sm:inline">
                   {user?.fullName || 'User'}
                 </span>

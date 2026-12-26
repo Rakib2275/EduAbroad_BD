@@ -1,30 +1,30 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { Input, Select } from '@/components/ui/input';
 import { AgencyCard } from '@/components/agencies/AgencyCard';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { MOCK_AGENCIES } from '@/data/mockData';
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
+import { agencyService } from '@/services/agency.service';
 
 export default function AgenciesPage() {
   const [search, setSearch] = useState('');
   const [city, setCity] = useState('');
   const [minRating, setMinRating] = useState('');
 
-  const filtered = useMemo(() => {
-    return MOCK_AGENCIES.filter((a) => {
-      const matchesSearch =
-        !search ||
-        a.name.toLowerCase().includes(search.toLowerCase()) ||
-        a.supportedCountries.some((c) =>
-          c.toLowerCase().includes(search.toLowerCase())
-        );
-      const matchesCity = !city || a.city.toLowerCase() === city.toLowerCase();
-      const matchesRating = !minRating || a.averageRating >= Number(minRating);
-      return matchesSearch && matchesCity && matchesRating;
-    });
-  }, [search, city, minRating]);
+  const { data: res, isLoading } = useQuery({
+    queryKey: ['public-agencies', search, city, minRating],
+    queryFn: () =>
+      agencyService.listApproved({
+        search: search || undefined,
+        city: city || undefined,
+        minRating: minRating ? Number(minRating) : undefined,
+      }),
+  });
+
+  const agencies = res?.data ?? [];
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -62,14 +62,16 @@ export default function AgenciesPage() {
       </div>
 
       <div className="mt-8">
-        {filtered.length === 0 ? (
+        {isLoading ? (
+          <LoadingSpinner label="Loading verified agencies..." />
+        ) : agencies.length === 0 ? (
           <EmptyState
             title="No approved agencies matched"
             description="Try clearing your city or rating filters."
           />
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
-            {filtered.map((agency) => (
+            {agencies.map((agency) => (
               <AgencyCard key={agency.id} agency={agency} />
             ))}
           </div>

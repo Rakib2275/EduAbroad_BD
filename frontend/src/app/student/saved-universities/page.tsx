@@ -1,14 +1,32 @@
 'use client';
 
-import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
 import { UniversityCard } from '@/components/universities/UniversityCard';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { MOCK_UNIVERSITIES } from '@/data/mockData';
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
+import { studentService } from '@/services/student.service';
 
 export default function SavedUniversitiesPage() {
-  const [saved, setSaved] = useState(MOCK_UNIVERSITIES);
+  const queryClient = useQueryClient();
+
+  const { data: saved, isLoading } = useQuery({
+    queryKey: ['student-saved-universities'],
+    queryFn: studentService.listSavedUniversities,
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: ({ universityId }: { universityId: string; name: string }) =>
+      studentService.removeSavedUniversity(universityId),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['student-saved-universities'] });
+      toast.success(`Removed ${vars.name} from shortlist`);
+    },
+    onError: () => toast.error('Failed to remove university'),
+  });
+
+  const savedList = saved ?? [];
 
   return (
     <div className="space-y-6">
@@ -19,7 +37,9 @@ export default function SavedUniversitiesPage() {
         </p>
       </div>
 
-      {saved.length === 0 ? (
+      {isLoading ? (
+        <LoadingSpinner label="Loading saved universities..." />
+      ) : savedList.length === 0 ? (
         <EmptyState
           title="No saved universities yet"
           description="Browse universities and bookmark the ones you want to apply to."
@@ -28,15 +48,18 @@ export default function SavedUniversitiesPage() {
         />
       ) : (
         <div className="grid gap-6 md:grid-cols-3">
-          {saved.map((uni) => (
-            <div key={uni.id} className="space-y-2">
-              <UniversityCard university={uni} />
+          {savedList.map((item) => (
+            <div key={item.id} className="space-y-2">
+              <UniversityCard university={item.university} />
               <button
                 type="button"
-                onClick={() => {
-                  setSaved((s) => s.filter((x) => x.id !== uni.id));
-                  toast.success(`Removed ${uni.name} from shortlist`);
-                }}
+                disabled={removeMutation.isPending}
+                onClick={() =>
+                  removeMutation.mutate({
+                    universityId: item.universityId,
+                    name: item.university.name,
+                  })
+                }
                 className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:underline"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Remove from saved

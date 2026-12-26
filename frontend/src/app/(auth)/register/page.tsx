@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Building2, GraduationCap, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { GoogleSignInButton } from '@/components/shared/GoogleSignInButton';
+import { authService } from '@/services/auth.service';
 import { getDashboardPathByRole, useAuthStore } from '@/store/auth.store';
 import { cn } from '@/lib/utils';
 
@@ -19,14 +21,79 @@ export default function RegisterPage() {
   const [roleTab, setRoleTab] = useState<'STUDENT' | 'AGENCY'>('STUDENT');
   const [step, setStep] = useState<'FORM' | 'OTP'>('FORM');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [agencyName, setAgencyName] = useState('');
+  const [city, setCity] = useState('');
+  const [phone, setPhone] = useState('');
+  const [officeAddress, setOfficeAddress] = useState('');
   const [otp, setOtp] = useState('');
+
+  const registerMutation = useMutation({
+    mutationFn: () => {
+      if (roleTab === 'STUDENT') {
+        return authService.registerStudent({ fullName, email, password });
+      }
+      return authService.registerAgency({
+        fullName,
+        email,
+        password,
+        phone,
+        agencyName,
+        city,
+        officeAddress,
+      });
+    },
+    onSuccess: (res) => {
+      const devOtp = res.data?.devOtp;
+      toast.success(
+        devOtp
+          ? `Verification OTP sent to ${email} (Dev OTP: ${devOtp})`
+          : `Verification OTP sent to ${email}`
+      );
+      setStep('OTP');
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Failed to register account';
+      toast.error(msg);
+    },
+  });
+
+  const verifyOtpMutation = useMutation({
+    mutationFn: () => authService.verifyRegistrationOtp({ email, otp }),
+    onSuccess: (res) => {
+      const payload = res.data;
+      if (!payload) return;
+      setAuth(payload.user, payload.tokens.accessToken, payload.tokens.refreshToken);
+      toast.success('Email verified! Welcome to EduAbroad BD.');
+      router.push(payload.redirectTo || getDashboardPathByRole(payload.user.role));
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Invalid or expired verification code';
+      toast.error(msg);
+    },
+  });
+
+  const resendOtpMutation = useMutation({
+    mutationFn: () => authService.resendRegistrationOtp(email),
+    onSuccess: (res) => {
+      const devOtp = res.data?.devOtp;
+      toast.success(
+        devOtp
+          ? `A new 6-digit OTP has been sent! (Dev OTP: ${devOtp})`
+          : 'A new 6-digit OTP has been sent!'
+      );
+    },
+    onError: () => toast.error('Failed to resend OTP'),
+  });
 
   const handleSendOtp = (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success(`Verification OTP sent to ${email}`);
-    setStep('OTP');
+    registerMutation.mutate();
   };
 
   const handleVerifyOtp = (e: React.FormEvent) => {
@@ -35,27 +102,7 @@ export default function RegisterPage() {
       toast.error('Please enter the 6-digit verification code');
       return;
     }
-
-    setAuth(
-      {
-        id: `new-${roleTab.toLowerCase()}`,
-        email,
-        fullName: fullName || 'New User',
-        role: roleTab,
-        status: 'ACTIVE',
-        isEmailVerified: true,
-        studentId: roleTab === 'STUDENT' ? 'st-1' : null,
-        agency:
-          roleTab === 'AGENCY'
-            ? { id: 'ag-new', name: agencyName || 'New Agency', status: 'PENDING' }
-            : null,
-      },
-      'demo-access-token',
-      'demo-refresh-token'
-    );
-
-    toast.success('Email verified! Welcome to EduAbroad BD.');
-    router.push(getDashboardPathByRole(roleTab));
+    verifyOtpMutation.mutate();
   };
 
   if (step === 'OTP') {
@@ -83,8 +130,12 @@ export default function RegisterPage() {
                 required
               />
             </div>
-            <Button type="submit" className="w-full">
-              Verify &amp; Create Account
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={verifyOtpMutation.isPending}
+            >
+              {verifyOtpMutation.isPending ? 'Verifying...' : 'Verify & Create Account'}
             </Button>
           </form>
 
@@ -98,10 +149,11 @@ export default function RegisterPage() {
             </button>
             <button
               type="button"
-              onClick={() => toast.success('A new 6-digit OTP has been sent!')}
+              disabled={resendOtpMutation.isPending}
+              onClick={() => resendOtpMutation.mutate()}
               className="font-semibold text-[#2E75B6] hover:underline"
             >
-              Resend code
+              {resendOtpMutation.isPending ? 'Sending...' : 'Resend code'}
             </button>
           </div>
         </CardContent>
@@ -167,11 +219,12 @@ export default function RegisterPage() {
           </div>
         )}
 
-        <form onSubmit={handleSendOtp} className="space-y-3.5">
+        <form onSubmit={handleSendOtp} autoComplete="off" className="space-y-3.5">
           <div>
             <Label>{roleTab === 'AGENCY' ? 'Contact Person Name' : 'Full Name'}</Label>
             <Input
               required
+              autoComplete="off"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="e.g., Rakib Hasan"
@@ -192,16 +245,31 @@ export default function RegisterPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label>City</Label>
-                  <Input required placeholder="Dhaka" />
+                  <Input
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Dhaka"
+                  />
                 </div>
                 <div>
                   <Label>Phone</Label>
-                  <Input required placeholder="+88017..." />
+                  <Input
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+88017..."
+                  />
                 </div>
               </div>
               <div>
                 <Label>Office Address</Label>
-                <Input required placeholder="Road 11, Banani, Dhaka" />
+                <Input
+                  required
+                  value={officeAddress}
+                  onChange={(e) => setOfficeAddress(e.target.value)}
+                  placeholder="Road 11, Banani, Dhaka"
+                />
               </div>
             </>
           )}
@@ -210,20 +278,37 @@ export default function RegisterPage() {
             <Label>Email Address</Label>
             <Input
               type="email"
+              name="register_email"
+              autoComplete="off"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="Enter your email"
             />
           </div>
 
           <div>
             <Label>Password</Label>
-            <Input type="password" required minLength={8} placeholder="Min 8 characters" />
+            <Input
+              type="password"
+              name="register_password"
+              autoComplete="new-password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Min 8 characters"
+            />
           </div>
 
-          <Button type="submit" className="w-full mt-2">
-            Continue &amp; Send Email OTP
+          <Button
+            type="submit"
+            className="w-full mt-2"
+            disabled={registerMutation.isPending}
+          >
+            {registerMutation.isPending
+              ? 'Sending OTP...'
+              : 'Continue & Send Email OTP'}
           </Button>
         </form>
 

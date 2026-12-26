@@ -1,12 +1,33 @@
 'use client';
 
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { Globe, Landmark, ArrowRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { MOCK_COUNTRIES, MOCK_COUNTRY_VISA_STATS } from '@/data/mockData';
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner';
+import { CountryFlag } from '@/components/shared/CountryFlag';
+import { countryService } from '@/services/country.service';
+import { visaService } from '@/services/visa.service';
 import { formatCurrencyUsd } from '@/lib/utils';
 
 export default function DestinationsPage() {
+  const { data: countries, isLoading } = useQuery({
+    queryKey: ['public-countries'],
+    queryFn: countryService.list,
+  });
+
+  const { data: countryStats } = useQuery({
+    queryKey: ['public-country-visa-stats'],
+    queryFn: visaService.listCountryStats,
+  });
+
+  const sortedCountries = [...(countries ?? [])].sort((a, b) => {
+    const aHasDetails = a.avgTuitionMinUsd !== null && a.avgTuitionMinUsd !== undefined ? 1 : 0;
+    const bHasDetails = b.avgTuitionMinUsd !== null && b.avgTuitionMinUsd !== undefined ? 1 : 0;
+    if (aHasDetails !== bHasDetails) return bHasDetails - aHasDetails;
+    return (b._count?.universities ?? 0) - (a._count?.universities ?? 0);
+  });
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="max-w-2xl">
@@ -17,11 +38,16 @@ export default function DestinationsPage() {
         </p>
       </div>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {MOCK_COUNTRIES.map((country) => {
-          const officialStat = MOCK_COUNTRY_VISA_STATS.find(
-            (s) => s.countryId === country.id
-          );
+      {isLoading ? (
+        <div className="mt-8">
+          <LoadingSpinner label="Loading study destinations..." />
+        </div>
+      ) : (
+        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {sortedCountries.map((country) => {
+            const officialStat = (countryStats ?? []).find(
+              (s) => s.countryId === country.id
+            );
           return (
             <Card
               key={country.id}
@@ -30,9 +56,12 @@ export default function DestinationsPage() {
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EBF3FA] text-sm font-bold text-[#1E3A5F]">
-                      {country.code}
-                    </span>
+                    <CountryFlag
+                      name={country.name}
+                      code={country.code}
+                      flagUrl={country.flagUrl}
+                      size="md"
+                    />
                     <div>
                       <h2 className="font-semibold text-slate-900">{country.name}</h2>
                       <p className="text-xs text-slate-500">{country.region}</p>
@@ -86,8 +115,9 @@ export default function DestinationsPage() {
               </CardContent>
             </Card>
           );
-        })}
-      </div>
+          })}
+        </div>
+      )}
     </div>
   );
 }

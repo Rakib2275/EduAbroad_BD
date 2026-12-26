@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { asyncHandler } from '../../utils/asyncHandler';
 import { sendResponse } from '../../utils/apiResponse';
+import { ApiError } from '../../utils/apiError';
 import { adminService } from './admin.service';
 
 export class AdminController {
@@ -118,6 +119,57 @@ export class AdminController {
       200,
       'Platform analytics report generated successfully',
       reports
+    );
+  });
+
+  importUniversitiesCsv = asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) {
+      throw ApiError.badRequest('Please upload a .csv file');
+    }
+    const result = await adminService.importUniversitiesFromCsv(
+      req.user!.id,
+      req.file.buffer,
+      req.ip
+    );
+    return sendResponse(
+      res,
+      200,
+      'Universities imported from CSV successfully',
+      result
+    );
+  });
+
+  importProgramsCsv = asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) {
+      throw ApiError.badRequest('Please upload a .csv file');
+    }
+    const result = await adminService.importProgramsFromCsv(
+      req.user!.id,
+      req.file.buffer,
+      req.ip
+    );
+    return sendResponse(
+      res,
+      200,
+      'Programs imported from CSV successfully',
+      result
+    );
+  });
+
+  importCountriesCsv = asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) {
+      throw ApiError.badRequest('Please upload a .csv file');
+    }
+    const result = await adminService.importCountriesFromCsv(
+      req.user!.id,
+      req.file.buffer,
+      req.ip
+    );
+    return sendResponse(
+      res,
+      200,
+      'Countries imported from CSV successfully',
+      result
     );
   });
 }

@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { GoogleSignInButton } from '@/components/shared/GoogleSignInButton';
+import { authService } from '@/services/auth.service';
 import { getDashboardPathByRole, useAuthStore } from '@/store/auth.store';
-import { Role } from '@/types';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,36 +19,26 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handlePreviewLogin = (role: Role) => {
-    const names: Record<Role, string> = {
-      STUDENT: 'Tanvir Ahmed',
-      AGENCY: 'Global Scholar Consultancy BD',
-      ADMIN: 'Super Admin 1',
-    };
-    setAuth(
-      {
-        id: `demo-${role.toLowerCase()}`,
-        email: email || `${role.toLowerCase()}@eduabroadbd.com`,
-        fullName: names[role],
-        role,
-        status: 'ACTIVE',
-        isEmailVerified: true,
-        studentId: role === 'STUDENT' ? 'st-1' : null,
-        agency:
-          role === 'AGENCY'
-            ? { id: 'ag-1', name: 'Global Scholar Consultancy BD', status: 'APPROVED' }
-            : null,
-      },
-      'demo-access-token',
-      'demo-refresh-token'
-    );
-    toast.success(`Signed in as ${names[role]}`);
-    router.push(getDashboardPathByRole(role));
-  };
+  const loginMutation = useMutation({
+    mutationFn: () => authService.login({ email, password }),
+    onSuccess: (res) => {
+      const payload = res.data;
+      if (!payload) return;
+      setAuth(payload.user, payload.tokens.accessToken, payload.tokens.refreshToken);
+      toast.success(`Signed in as ${payload.user.fullName}`);
+      router.push(payload.redirectTo || getDashboardPathByRole(payload.user.role));
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        'Invalid email or password';
+      toast.error(msg);
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    handlePreviewLogin('STUDENT');
+    loginMutation.mutate();
   };
 
   return (
@@ -68,15 +59,17 @@ export default function LoginPage() {
           <div className="h-px flex-1 bg-slate-200" />
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           <div>
             <Label>Email address</Label>
             <Input
               type="email"
+              name="login_email"
+              autoComplete="off"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="student@example.com"
+              placeholder="Enter your email"
             />
           </div>
           <div>
@@ -91,48 +84,18 @@ export default function LoginPage() {
             </div>
             <Input
               type="password"
+              name="login_password"
+              autoComplete="new-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Enter your password"
             />
           </div>
-          <Button type="submit" className="w-full">
-            Sign in
+          <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
+            {loginMutation.isPending ? 'Signing in...' : 'Sign in'}
           </Button>
         </form>
-
-        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 text-center mb-2">
-            UI Preview Quick Access
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => handlePreviewLogin('STUDENT')}
-            >
-              Student
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => handlePreviewLogin('AGENCY')}
-            >
-              Agency
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => handlePreviewLogin('ADMIN')}
-            >
-              Admin
-            </Button>
-          </div>
-        </div>
 
         <p className="mt-6 text-center text-sm text-slate-600">
           New to EduAbroad BD?{' '}
