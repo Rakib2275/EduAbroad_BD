@@ -14,6 +14,13 @@ import notificationRoutes from '../modules/notification/notification.routes';
 
 const router = Router();
 
+router.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'EduAbroad BD API v1 running',
+  });
+});
+
 router.get('/health', (_req, res) => {
   res.status(200).json({
     success: true,

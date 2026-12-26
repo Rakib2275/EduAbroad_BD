@@ -20,20 +20,47 @@ async function main() {
   const saltRounds = Number(process.env.BCRYPT_SALT_ROUNDS) || 10;
   const passwordHash = await bcrypt.hash(adminPassword, saltRounds);
 
-  const admin = await prisma.user.upsert({
+  let admin = await prisma.user.findUnique({
     where: { email: adminEmail },
-    update: {},
-    create: {
-      email: adminEmail,
-      passwordHash,
-      fullName: adminName,
-      phone: '+8801700000000',
-      role: Role.ADMIN,
-      status: UserStatus.ACTIVE,
+    select: {
+      id: true,
+      email: true,
+      fullName: true,
+      phone: true,
+      role: true,
+      status: true,
       isEmailVerified: true,
+      createdAt: true,
     },
   });
-  console.log(`✅ Admin seeded: ${admin.email}`);
+
+  if (admin) {
+    console.log(`ℹ️ Super Admin already created (${admin.email})`);
+  } else {
+    admin = await prisma.user.create({
+      data: {
+        email: adminEmail,
+        passwordHash,
+        fullName: adminName,
+        phone: '+8801700000000',
+        role: Role.ADMIN,
+        status: UserStatus.ACTIVE,
+        isEmailVerified: true,
+      },
+      select: {
+        id: true,
+        email: true,
+        fullName: true,
+        phone: true,
+        role: true,
+        status: true,
+        isEmailVerified: true,
+        createdAt: true,
+      },
+    });
+    console.log('✅ Super Admin created:');
+    console.log(JSON.stringify(admin, null, 2));
+  }
 
   // 2. Seed Sample Countries
   const countriesData = [

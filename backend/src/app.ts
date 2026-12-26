@@ -3,9 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
-import swaggerUi from 'swagger-ui-express';
 import { env } from './config/env';
-import { swaggerSpec } from './config/swagger';
 import { generalLimiter } from './middleware/rateLimit.middleware';
 import { notFoundHandler, errorHandler } from './middleware/error.middleware';
 import apiV1Router from './routes';
@@ -28,8 +26,13 @@ app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 // Global Rate Limiter
 app.use('/api', generalLimiter);
 
-// API Documentation
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Root Health Check
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'EduAbroad BD Backend running',
+  });
+});
 
 // Mount v1 API routes
 app.use('/api/v1', apiV1Router);

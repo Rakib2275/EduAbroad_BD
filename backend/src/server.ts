@@ -1,29 +1,32 @@
 import app from './app';
 import { env } from './config/env';
 import { prisma } from './config/db';
+import { connectRedis, disconnectRedis } from './config/redis';
+import { ensureSuperAdmin } from './utils/seedSuperAdmin';
 
 const startServer = async () => {
   try {
-    // Verify DB connection on startup if DATABASE_URL is reachable
     await prisma.$connect();
-    console.log('✅ Connected to PostgreSQL database');
+    console.log('Connected to PostgreSQL database');
+    await ensureSuperAdmin();
   } catch (err) {
     console.warn(
-      '⚠️ Could not connect to PostgreSQL on startup (ensure DATABASE_URL is configured and DB is running):',
+      'Could not connect to PostgreSQL on startup:',
       err instanceof Error ? err.message : err
     );
   }
 
+  await connectRedis();
+
   const server = app.listen(env.PORT, () => {
-    console.log(`🚀 EduAbroad BD Backend running on http://localhost:${env.PORT}`);
-    console.log(`📚 Swagger Docs available at http://localhost:${env.PORT}/api/docs`);
+    console.log(`EduAbroad BD Backend running on http://localhost:${env.PORT}`);
   });
 
   const shutdown = async (signal: string) => {
     console.log(`\n${signal} received. Shutting down gracefully...`);
     server.close(async () => {
-      await prisma.$disconnect();
-      console.log('👋 Server closed and Prisma disconnected.');
+      await Promise.all([prisma.$disconnect(), disconnectRedis()]);
+      console.log('Server closed, Prisma & Redis disconnected.');
       process.exit(0);
     });
   };
