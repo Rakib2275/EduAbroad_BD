@@ -172,6 +172,8 @@ export class AdminService {
         orderBy: { createdAt: 'desc' },
         include: {
           user: { select: { id: true, fullName: true, email: true, status: true } },
+          documents: true,
+          services: true,
           _count: { select: { applications: true, documents: true } },
         },
       }),

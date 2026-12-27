@@ -25,6 +25,7 @@ import { countryService } from '@/services/country.service';
 import { visaService } from '@/services/visa.service';
 import { reviewService } from '@/services/review.service';
 import { applicationService } from '@/services/application.service';
+import { paymentService } from '@/services/payment.service';
 import { useAuthStore } from '@/store/auth.store';
 import { formatCurrencyBdt, formatDate } from '@/lib/utils';
 
@@ -61,23 +62,48 @@ export default function AgencyDetailPage({
   const [showApply, setShowApply] = useState(false);
   const [consent, setConsent] = useState(false);
   const [countryId, setCountryId] = useState('');
+  const [serviceId, setServiceId] = useState('');
   const [intake, setIntake] = useState('September 2026');
   const [studentNotes, setStudentNotes] = useState('');
 
   const selectedCountryId = countryId || countries?.[0]?.id || '';
+  const activeServices = agency?.services ?? [];
+  const selectedService = activeServices.find((s) => s.id === serviceId) ?? null;
 
   const applyMutation = useMutation({
-    mutationFn: () =>
-      applicationService.create({
+    mutationFn: async () => {
+      const created = await applicationService.create({
         agencyId: id,
         countryId: selectedCountryId,
         intake,
         documentShareConsent: consent,
-        studentNotes: studentNotes || undefined,
-      }),
-    onSuccess: () => {
-      toast.success(`Application submitted to ${agency?.name ?? 'agency'}!`);
+        studentNotes:
+          [
+            selectedService ? `Service: ${selectedService.title} (${formatCurrencyBdt(selectedService.feeBdt)})` : '',
+            studentNotes,
+          ]
+            .filter(Boolean)
+            .join(' | ') || undefined,
+      });
+
+      if (selectedService && (selectedService.feeBdt ?? 0) > 0) {
+        const payment = await paymentService.createBkashPayment({
+          applicationId: created.id,
+          serviceId: selectedService.id,
+        });
+        return { created, bkashURL: payment.bkashURL };
+      }
+
+      return { created, bkashURL: null as string | null };
+    },
+    onSuccess: ({ bkashURL }) => {
       queryClient.invalidateQueries({ queryKey: ['student-applications'] });
+      if (bkashURL) {
+        toast.success('Application created! Redirecting to bKash checkout...');
+        window.location.href = bkashURL;
+        return;
+      }
+      toast.success(`Application submitted to ${agency?.name ?? 'agency'}!`);
       setShowApply(false);
       setConsent(false);
       setStudentNotes('');
@@ -191,7 +217,7 @@ export default function AgencyDetailPage({
             <h3 className="font-semibold text-[#1E3A5F]">
               Submit Online Application to {agency.name}
             </h3>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <div>
                 <Label>Destination Country</Label>
                 <Select
@@ -201,6 +227,20 @@ export default function AgencyDetailPage({
                   {(countries ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label>Consultancy Service</Label>
+                <Select
+                  value={serviceId}
+                  onChange={(e) => setServiceId(e.target.value)}
+                >
+                  <option value="">General Application (No Fee)</option>
+                  {activeServices.map((srv) => (
+                    <option key={srv.id} value={srv.id}>
+                      {srv.title} ({formatCurrencyBdt(srv.feeBdt)})
                     </option>
                   ))}
                 </Select>
@@ -235,8 +275,20 @@ export default function AgencyDetailPage({
                 processing.
               </span>
             </label>
-            <Button type="submit" disabled={applyMutation.isPending}>
-              {applyMutation.isPending ? 'Submitting...' : 'Submit Application'}
+            <Button
+              type="submit"
+              disabled={applyMutation.isPending}
+              className={
+                selectedService && (selectedService.feeBdt ?? 0) > 0
+                  ? 'bg-[#E2136E] hover:bg-[#c80f60] text-white'
+                  : undefined
+              }
+            >
+              {applyMutation.isPending
+                ? 'Processing...'
+                : selectedService && (selectedService.feeBdt ?? 0) > 0
+                ? `Pay ${formatCurrencyBdt(selectedService.feeBdt)} with bKash & Apply`
+                : 'Submit Application'}
             </Button>
           </form>
         )}
@@ -270,11 +322,27 @@ export default function AgencyDetailPage({
                     </span>
                   </div>
                   <p className="mt-2 text-sm text-slate-600">{srv.description}</p>
-                  {srv.estimatedDays && (
-                    <p className="mt-2 text-xs text-slate-400">
-                      Estimated turnaround: ~{srv.estimatedDays} days
-                    </p>
-                  )}
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    {srv.estimatedDays ? (
+                      <p className="text-xs text-slate-400">
+                        Estimated turnaround: ~{srv.estimatedDays} days
+                      </p>
+                    ) : (
+                      <span />
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="bg-[#E2136E] hover:bg-[#c80f60] text-white"
+                      onClick={() => {
+                        setServiceId(srv.id);
+                        setShowApply(true);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                    >
+                      Apply &amp; Pay with bKash
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             ))}

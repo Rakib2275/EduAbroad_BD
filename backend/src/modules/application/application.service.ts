@@ -218,6 +218,7 @@ export class ApplicationService {
         program: true,
         documents: { include: { document: true } },
         statusHistory: { orderBy: { createdAt: 'asc' } },
+        review: true,
       },
     });
 

@@ -11,6 +11,7 @@ import visaStatisticsRoutes from '../modules/visa-statistics/visa-statistics.rou
 import aiRoutes from '../modules/ai/ai.routes';
 import adminRoutes from '../modules/admin/admin.routes';
 import notificationRoutes from '../modules/notification/notification.routes';
+import paymentRoutes from '../modules/payment/payment.routes';
 
 const router = Router();
 
@@ -42,5 +43,6 @@ router.use('/visa-statistics', visaStatisticsRoutes);
 router.use('/ai', aiRoutes);
 router.use('/admin', adminRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/payments', paymentRoutes);
 
 export default router;

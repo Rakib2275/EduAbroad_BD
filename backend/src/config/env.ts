@@ -41,6 +41,14 @@ const envSchema = z.object({
   AI_SERVICE_TIMEOUT_MS: z.coerce.number().default(30000),
   GEMINI_API_KEY: z.string().default(''),
   OPENAI_API_KEY: z.string().default(''),
+  FRONTEND_URL: z.string().default('http://localhost:3000'),
+
+  BKASH_BASE_URL: z.string().default('https://tokenized.sandbox.bka.sh/v1.2.0-beta'),
+  BKASH_USERNAME: z.string().default(''),
+  BKASH_PASSWORD: z.string().default(''),
+  BKASH_APP_KEY: z.string().default(''),
+  BKASH_APP_SECRET: z.string().default(''),
+  BKASH_CALLBACK_URL: z.string().default('http://localhost:5000/api/v1'),
 
   SUPER_ADMIN_NAME: z.string().default('Super Admin 1'),
   SUPER_ADMIN_EMAIL: z.string().email().default('superadmin@gmail.com'),

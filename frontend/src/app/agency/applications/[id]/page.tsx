@@ -32,16 +32,19 @@ export default function AgencyApplicationDetailPage({
 
   useEffect(() => {
     if (app?.status) {
-      setStatus(app.status);
+      setStatus(app.status === 'PENDING' ? 'UNDER_REVIEW' : app.status);
     }
   }, [app?.status]);
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      applicationService.updateStatus(id, {
-        status,
+    mutationFn: () => {
+      const nextStatus: ApplicationStatus =
+        status === 'PENDING' ? 'UNDER_REVIEW' : status;
+      return applicationService.updateStatus(id, {
+        status: nextStatus,
         remarks: remarks || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['application', id] });
       queryClient.invalidateQueries({ queryKey: ['agency-applications'] });
@@ -50,10 +53,15 @@ export default function AgencyApplicationDetailPage({
       toast.success(`Application status updated to ${status}`);
     },
     onError: (err: unknown) => {
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Failed to update status';
-      toast.error(msg);
+      const data = (
+        err as {
+          response?: {
+            data?: { message?: string; errors?: Array<{ message?: string }> };
+          };
+        }
+      )?.response?.data;
+      const detail = data?.errors?.[0]?.message;
+      toast.error(detail ? `${data?.message}: ${detail}` : data?.message || 'Failed to update status');
     },
   });
 

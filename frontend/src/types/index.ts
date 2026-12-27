@@ -246,6 +246,12 @@ export interface Agency {
   isFeatured: boolean;
   services?: AgencyServiceItem[];
   visaStatistics?: VisaStatistics[];
+  user?: {
+    id: string;
+    fullName: string;
+    email: string;
+    status: UserStatus;
+  };
   documents?: Array<{
     id: string;
     title: string;
@@ -311,6 +317,7 @@ export interface Application {
   program?: UniversityProgram | null;
   documents?: Array<{ id: string; document: StudentDocument }>;
   statusHistory?: ApplicationStatusHistory[];
+  review?: AgencyReview | null;
 }
 
 export interface AgencyReview {
