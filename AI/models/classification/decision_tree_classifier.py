@@ -1,14 +1,25 @@
-"""3. Decision Tree Classifier for Admit / Not Admit (0 or 1)."""
+"""3. Decision Tree Classifier (regularized to prevent overfitting)."""
 
 from sklearn.tree import DecisionTreeClassifier
 
 
-def build_model(max_depth: int = 6, random_state: int = 42, **kwargs) -> DecisionTreeClassifier:
-    return DecisionTreeClassifier(max_depth=max_depth, random_state=random_state, **kwargs)
+def build_model(
+    max_depth: int = 5,
+    min_samples_leaf: int = 10,
+    random_state: int = 42,
+    **kwargs,
+) -> DecisionTreeClassifier:
+    return DecisionTreeClassifier(
+        max_depth=max_depth,
+        min_samples_leaf=min_samples_leaf,
+        random_state=random_state,
+        **kwargs,
+    )
 
 
 PARAM_GRID = {
-    "model__max_depth": [3, 4, 6, 8, 10, None],
-    "model__min_samples_split": [2, 5, 10],
+    "model__max_depth": [3, 4, 5, 6, 8],
+    "model__min_samples_split": [10, 20, 30],
+    "model__min_samples_leaf": [5, 10, 20],
     "model__criterion": ["gini", "entropy"],
 }
