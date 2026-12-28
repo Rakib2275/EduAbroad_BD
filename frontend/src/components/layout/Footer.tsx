@@ -70,7 +70,13 @@ export function Footer() {
         <div className="mt-6 border-t border-slate-100 pt-4 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400">
           <p>&copy; {new Date().getFullYear()} EduAbroad BD. Built for Bangladeshi students.</p>
           <p className="mt-2 sm:mt-0">
-            Preliminary eligibility guidance only — final decisions rest with universities &amp; embassies.
+            Developer by - Rakibul Hasan Contact:{' '}
+            <a
+              href="mailto:rakib932676@gmail.com"
+              className="text-slate-600 hover:text-[#2E75B6] hover:underline"
+            >
+              rakib932676@gmail.com
+            </a>
           </p>
         </div>
       </div>
